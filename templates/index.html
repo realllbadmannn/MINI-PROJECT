@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WiShield - Evil Twin Detector</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='shield.png') }}">
+    <meta http-equiv="refresh" content="8">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: "Courier New", monospace;
+            background: #07121b;
+            color: #00ff9f;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0,255,159,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,255,159,0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -1;
+        }
+
+        header {
+            padding: 20px 40px;
+            border-bottom: 1px solid rgba(0,255,159,0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+
+        .clock {
+            text-align: right;
+            font-size: 18px;
+        }
+
+        .cards {
+            display: flex;
+            justify-content: space-around;
+            padding: 20px;
+        }
+
+        .card {
+            border: 1px solid rgba(0,255,159,0.3);
+            padding: 20px;
+            width: 25%;
+            text-align: center;
+            border-radius: 10px;
+        }
+
+        .card h2 {
+            margin: 10px 0;
+            font-size: 32px;
+        }
+
+        table {
+            width: 95%;
+            margin: auto;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th {
+            border-bottom: 1px solid rgba(0,255,159,0.4);
+            padding: 10px;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid rgba(0,255,159,0.1);
+        }
+
+        tr:hover {
+            background: rgba(0,255,159,0.05);
+        }
+
+        .secure {
+            color: #00ff9f;
+            font-weight: bold;
+        }
+
+        .evil {
+            color: #ff3b3b;
+            font-weight: bold;
+        }
+
+        .open {
+            color: #ff3b3b;
+            font-weight: bold;
+        }
+
+        /* SIGNAL BARS */
+        .signal {
+            display: flex;
+            gap: 3px;
+            align-items: flex-end;
+            height: 14px;
+        }
+
+        .bar {
+            width: 4px;
+            background: #00ff9f;
+            animation: pulse 1s infinite;
+        }
+
+        .bar:nth-child(1){height:4px;}
+        .bar:nth-child(2){height:7px;}
+        .bar:nth-child(3){height:10px;}
+        .bar:nth-child(4){height:13px;}
+
+        @keyframes pulse {
+            0%{opacity:0.3;}
+            50%{opacity:1;}
+            100%{opacity:0.3;}
+        }
+
+        .log-box {
+            width: 95%;
+            margin: 30px auto;
+            border: 1px solid rgba(0,255,159,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.4);
+        }
+
+        .alert {
+            color: #ff3b3b;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div class="title">
+        <img src="{{ url_for('static', filename='shield.png') }}"
+             style="height:200px; margin-right:15px;">
+        WiShield
+    </div>
+
+    <div class="clock">
+        <div id="time"></div>
+        <div id="date"></div>
+    </div>
+</header>
+
+<div class="cards">
+    <div class="card">
+        <div>NETWORKS</div>
+        <h2>{{ networks|length }}</h2>
+    </div>
+
+    <div class="card">
+        <div>THREATS</div>
+        <h2 style="color:#ff3b3b;">
+            {{ suspicious|length }}
+        </h2>
+    </div>
+
+    <div class="card">
+        <div>SCAN #</div>
+        <h2 id="scanCount">0</h2>
+    </div>
+</div>
+
+<table>
+    <tr>
+        <th>SSID</th>
+        <th>MAC</th>
+        <th>Channel</th>
+        <th>Encryption</th>
+        <th>Signal</th>
+        <th>Status</th>
+    </tr>
+
+    {% for net in networks %}
+    <tr>
+        <td>{{ net.SSID }}</td>
+        <td>{{ net.BSSID }}</td>
+        <td>{{ net.Channel }}</td>
+
+        <td>
+            {% if net.Encryption == "OPEN" %}
+                <span class="open">OPEN</span>
+            {% elif net.Encryption == "WPA2" or net.Encryption == "WPA3" %}
+                <span class="secure">{{ net.Encryption }}</span>
+            {% else %}
+                {{ net.Encryption }}
+            {% endif %}
+        </td>
+
+        <td>
+            <div class="signal">
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+                <div class="bar"></div>
+            </div>
+            {{ net.Signal }}
+        </td>
+
+        <td>
+            {% if net.SSID in suspicious %}
+                <span class="evil">⚠ EVIL TWIN</span>
+            {% else %}
+                <span class="secure">✔ SECURE</span>
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+<div class="log-box">
+    > SYSTEM LOG<br>
+    Scanning nearby Wi-Fi networks...<br>
+
+    {% for s in suspicious %}
+        <div class="alert">[ALERT] Duplicate SSID "{{ s }}" detected</div>
+    {% endfor %}
+</div>
+
+<script>
+function updateClock(){
+    const now = new Date();
+    document.getElementById("time").innerText =
+        now.toLocaleTimeString();
+    document.getElementById("date").innerText =
+        now.toDateString();
+}
+setInterval(updateClock,1000);
+updateClock();
+
+/* SCAN COUNTER */
+let count = localStorage.getItem("scanCount") || 0;
+count++;
+localStorage.setItem("scanCount", count);
+document.getElementById("scanCount").innerText = count;
+</script>
+
+</body>
+</html>
